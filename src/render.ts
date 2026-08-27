@@ -37,6 +37,19 @@ export function draw(
     ctx.fillRect(0, 0, W, H)
   }
 
+  // 視差スターフィールド: 世界が左へ流れる=神が右へ進んでいる、を伝える基準運動
+  for (let layer = 0; layer < 2; layer++) {
+    const speed = layer === 0 ? 0.015 : 0.04
+    const n = layer === 0 ? 70 : 40
+    const size = layer === 0 ? 1 : 2
+    ctx.fillStyle = `rgba(160,175,210,${layer === 0 ? 0.18 : 0.3})`
+    for (let i = 0; i < n; i++) {
+      const sx = wrap01(hash(i * 2 + layer * 97) - w.t * speed)
+      const sy = hash(i * 3 + layer * 131)
+      ctx.fillRect(sx * W, sy * H, size, size)
+    }
+  }
+
   const gx = P.godX * W
   const gy = H * 0.5
 
@@ -64,11 +77,14 @@ export function draw(
   const rOut = Math.max(14, P.ringBand * W)
   const rIn = Math.max(10, rOut * 0.55)
   const reso = w.phase === 'run' && resoActive(w.t)
-  ctx.strokeStyle = COLOR.ring
-  ctx.lineWidth = 1
+  // 採集可能な粒がリング内にある間はリングが光る=「いつ押すか」を画面が教える
+  const catchable = w.phase === 'run' && w.motes.some((m) => Math.abs(m.x - P.godX) <= P.ringBand)
+  ctx.strokeStyle = catchable ? 'rgba(240,248,255,0.95)' : COLOR.ring
+  ctx.lineWidth = catchable ? 2.5 : 1
   ctx.beginPath()
-  ctx.arc(gx, gy, rOut, 0, Math.PI * 2)
+  ctx.arc(gx, gy, rOut + (catchable ? 2 * Math.sin(w.t * 14) : 0), 0, Math.PI * 2)
   ctx.stroke()
+  ctx.lineWidth = 1
   if (reso) {
     const ph = (w.t % P.resoPeriod) / P.resoWindow
     ctx.strokeStyle = `rgba(220,235,255,${0.7 - ph * 0.5})`
@@ -79,10 +95,16 @@ export function draw(
     ctx.lineWidth = 1
   }
 
-  // 粒
+  // 粒(リング内にいる間は輪をまとう=押しどきの明示)
   for (const m of w.motes) {
     const x = m.x * W
     const y = m.y * H
+    if (w.phase === 'run' && Math.abs(m.x - P.godX) <= P.ringBand && m.kind !== 'noise') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'
+      ctx.beginPath()
+      ctx.arc(x, y, 11 + Math.sin(w.t * 14) * 1.5, 0, Math.PI * 2)
+      ctx.stroke()
+    }
     switch (m.kind) {
       case 'heat':
         dot(ctx, x, y, 6, COLOR.heat, 10)
@@ -105,6 +127,15 @@ export function draw(
         break
       }
     }
+  }
+
+  // 彗星の尾: 左へたなびく=神が右へ進んでいる向きの明示
+  for (let i = 1; i <= 6; i++) {
+    const a = 0.22 * (1 - i / 7)
+    ctx.fillStyle = `rgba(242,244,255,${a})`
+    ctx.beginPath()
+    ctx.arc(gx - i * 9 - 4, gy + Math.sin(w.t * 3 + i) * 1.5, Math.max(1, 7 - i), 0, Math.PI * 2)
+    ctx.fill()
   }
 
   // 神(プロセス): 鼓動する光点。燃料が細ると鼓動が遅く小さくなる
@@ -182,16 +213,39 @@ export function draw(
     }
   }
 
+  // 初回だけの誘導(採集と放出を画面が教える)
+  if (w.phase === 'run') {
+    ctx.textAlign = 'center'
+    ctx.font = '15px ui-monospace, monospace'
+    if (catchable && w.saved === 0) {
+      ctx.fillStyle = 'rgba(255,255,255,0.95)'
+      ctx.fillText('タップ!', gx, gy - rOut - 16)
+    }
+    const invested = w.heatInvested + w.waveInvested
+    if (w.energy + w.noise >= 5 && invested === 0) {
+      ctx.fillStyle = 'rgba(220,230,255,0.85)'
+      ctx.fillText('長押し → 離す で放出', gx, gy + rOut + 28)
+    }
+  }
+
   // 状態オーバーレイ
   ctx.textAlign = 'center'
   ctx.fillStyle = COLOR.text
   if (w.phase === 'ready') {
+    const cx = W * 0.6 // 神とリングに重ねない
     ctx.font = '28px ui-monospace, monospace'
-    ctx.fillText('unrender — PoC-A 手触り', W / 2, H * 0.38)
+    ctx.fillText('unrender — PoC-A 手触り', cx, H * 0.3)
     ctx.font = '15px ui-monospace, monospace'
-    ctx.fillText('タップ: リング内の光を掬う / 長押し→離す: 放出して世界に変える', W / 2, H * 0.46)
-    ctx.fillText('灰色のノイズは取らない。金の律は光った瞬間に取ると2倍', W / 2, H * 0.51)
-    ctx.fillText('燃料が尽きると左の無が迫る。クリックで開始', W / 2, H * 0.6)
+    ctx.fillStyle = '#e8ecf8'
+    ctx.fillText('あなたは 右へ → 逃げ続けている', cx, H * 0.4)
+    ctx.fillText('← 左から「ヌル」(無)が迫る', cx, H * 0.45)
+    ctx.fillStyle = COLOR.text
+    ctx.fillText('タップ: リングが光った瞬間、流れてくる光を掬う', cx, H * 0.55)
+    ctx.fillText('長押し→離す: 掬った光を放出し、世界に変える(無を押し返す)', cx, H * 0.6)
+    ctx.fillText('灰色のノイズは取らない / 金の律は明滅の光った瞬間で2倍', cx, H * 0.65)
+    ctx.font = '17px ui-monospace, monospace'
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText('タップで開始', cx, H * 0.75)
   } else if (w.phase === 'dead') {
     ctx.fillStyle = 'rgba(10,10,12,0.72)'
     ctx.fillRect(0, 0, W, H)
@@ -258,4 +312,14 @@ function mix(a: string, b: string, t: number): string {
 
 function hex(s: string): number[] {
   return [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
+}
+
+// 決定的な疑似乱数(星屑の配置用。フレーム間で揺れない)
+function hash(i: number): number {
+  const s = Math.sin(i * 127.1 + 13.7) * 43758.5453
+  return s - Math.floor(s)
+}
+
+function wrap01(v: number): number {
+  return ((v % 1) + 1) % 1
 }
