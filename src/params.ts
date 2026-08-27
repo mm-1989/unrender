@@ -3,14 +3,14 @@
 
 export const P = {
   runDuration: 300, // 1ランの長さ(秒)
-  godX: 0.32, // 神(プロセス)の画面内位置(幅比)
-  ringBand: 0.05, // 採集リングの半幅(幅比)
+  godX: 0.32, // 虚無の死亡閾値(経済用。擬似3D化で位置の意味は廃止)
+  ringBand: 0.05, // 到達判定窓の奥行き幅(z がこの範囲で採集可)
   recharge: 0.3, // 採集の再装填(秒)
   holdThreshold: 0.35, // これ以上押したら「放出」扱い(秒)
   capacity: 10, // 器(バッファ)の容量(個)
   spawnBase: 1.1, // 粒の基本出現間隔(秒)
   incomePerLevel: 0.06, // 世界レベル1あたりの出現加速率
-  moteSpeed: 0.11, // 粒の流速(幅比/秒)
+  moteSpeed: 0.11, // 粒の接近速度(奥行き/秒。1.05→0 まで約9.5秒)
   noiseRatio: 0.18, // ノイズ粒の混入率
   waveNoiseAdd: 0.12, // 波(嵐)中のノイズ混入率の上乗せ
   pulseHz: 1.4, // 律の明滅周波数(Hz)
@@ -51,10 +51,10 @@ export const PARAM_DEFS: ParamDef[] = [
   { key: 'recharge', label: '再装填(秒)', min: 0.05, max: 1, step: 0.05 },
   { key: 'holdThreshold', label: '長押し閾値(秒)', min: 0.15, max: 1, step: 0.05 },
   { key: 'capacity', label: '器の容量', min: 3, max: 30, step: 1 },
-  { key: 'ringBand', label: 'リング半幅', min: 0.02, max: 0.12, step: 0.005 },
+  { key: 'ringBand', label: '判定窓(奥行き)', min: 0.02, max: 0.12, step: 0.005 },
   { key: 'spawnBase', label: '出現間隔(秒)', min: 0.3, max: 3, step: 0.1 },
   { key: 'incomePerLevel', label: '収入加速/Lv', min: 0, max: 0.3, step: 0.01 },
-  { key: 'moteSpeed', label: '粒の流速', min: 0.04, max: 0.3, step: 0.01 },
+  { key: 'moteSpeed', label: '接近速度', min: 0.04, max: 0.3, step: 0.01 },
   { key: 'noiseRatio', label: 'ノイズ率', min: 0, max: 0.6, step: 0.02 },
   { key: 'pulseHz', label: '律の明滅Hz', min: 0.5, max: 4, step: 0.1 },
   { key: 'pulseBonus', label: '律ボーナス', min: 1, max: 5, step: 1 },

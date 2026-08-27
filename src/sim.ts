@@ -10,12 +10,11 @@ export type MoteKind = 'heat' | 'wave' | 'pulse' | 'noise'
 
 export interface Mote {
   kind: MoteKind
-  x: number // 幅比 0..1(右=1)
-  y0: number // 基準高さ(高さ比)
-  y: number
+  z: number // 奥行き距離(1=消失点付近、0=プレイヤーに重なる瞬間)
+  y0: number // 出現方位(0..1 → 消失点まわりの角度。収束するにつれ消える)
   born: number // 出現時刻(ラン内秒)
   wobble: number // 個体ごとの位相
-  passed: boolean // 採集圏を通過済み(見送りカウント用)
+  passed: boolean // プレイヤーを通過済み(見送りカウント用)
 }
 
 export interface Bloom {
@@ -133,9 +132,8 @@ function spawnMote(w: World, late: number): void {
   }
   w.motes.push({
     kind,
-    x: 1.05 - P.moteSpeed * late,
-    y0: 0.28 + Math.random() * 0.44,
-    y: 0,
+    z: 1.05 - P.moteSpeed * late,
+    y0: Math.random(),
     born: w.t - late,
     wobble: Math.random() * Math.PI * 2,
     passed: false,
@@ -151,13 +149,9 @@ export function update(w: World, dt: number): void {
   if (w.phase !== 'run') return
   w.t += dt
 
-  // 粒の移動(生成より先。フレーム途中生成の粒は late 込みの位置で生まれる)
+  // 粒の接近(生成より先。フレーム途中生成の粒は late 込みの位置で生まれる)
   for (const m of w.motes) {
-    m.x -= P.moteSpeed * dt
-    const age = w.t - m.born
-    if (m.kind === 'wave') m.y = m.y0 + Math.sin(age * 2.2 + m.wobble) * 0.06
-    else if (m.kind === 'noise') m.y = m.y0 + Math.sin(age * 9 + m.wobble) * 0.012
-    else m.y = m.y0
+    m.z -= P.moteSpeed * dt
   }
 
   // 出現。パラメータ変更が即時効くよう、待機中タイマーも現行間隔で頭打ちにする
@@ -183,14 +177,14 @@ export function update(w: World, dt: number): void {
     w.voidX += P.voidAdvance * dt * (1 - ratio) * graceMul
   }
 
-  // 採集圏を通過した光は「見送った」。粒自体は虚無に呑まれるまで漂う
+  // プレイヤーを通り過ぎた光は「見送った」。飛び去り演出のため少しの間残す
   for (const m of w.motes) {
-    if (!m.passed && m.x < P.godX - P.ringBand) {
+    if (!m.passed && m.z < -0.01) {
       m.passed = true
       if (m.kind !== 'noise') w.lost++
     }
   }
-  w.motes = w.motes.filter((m) => m.x >= w.voidX - 0.005)
+  w.motes = w.motes.filter((m) => m.z >= -0.25)
 
   // 完走(死と同フレームなら完走を優先=僅差は救う)
   if (w.t >= P.runDuration) {
@@ -247,11 +241,13 @@ export function tap(w: World): TapResult {
   if (w.t - w.lastTap < P.recharge) return 'cooldown'
   w.lastTap = w.t
 
+  // 到達判定: z が 0(=プレイヤーに重なる)に近い粒を取る
   let best: Mote | null = null
   let bestD = Infinity
   for (const m of w.motes) {
-    const d = Math.abs(m.x - P.godX)
-    if (d <= P.ringBand && d < bestD) {
+    if (m.z < -0.01 || m.z > P.ringBand) continue
+    const d = Math.abs(m.z)
+    if (d < bestD) {
       best = m
       bestD = d
     }

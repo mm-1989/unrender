@@ -33,11 +33,11 @@ const state = () =>
     }
   })
 
-// リング中心に指定種の粒を注入する(決定的な採集テスト用)
+// 到達判定窓に指定種の粒を注入する(決定的な採集テスト用)
 const injectMote = (kind) =>
   page.evaluate((k) => {
-    const { world, P } = window.__unrender
-    world().motes.push({ kind: k, x: P.godX, y0: 0.5, y: 0.5, born: world().t, wobble: 0, passed: false })
+    const { world } = window.__unrender
+    world().motes.push({ kind: k, z: 0.02, y0: 0.5, born: world().t, wobble: 0, passed: false })
   }, kind)
 
 // --- 開始 ---
