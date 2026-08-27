@@ -29,6 +29,13 @@ export interface Flash {
   kind: 'catch' | 'pulseCatch' | 'noiseCatch' | 'whiff' | 'full'
 }
 
+// 波紋: 全てのタップに対する画面リアクション(成功は取った粒の色で大きく)
+export type RippleStyle = MoteKind | 'whiff' | 'cooldown' | 'full'
+export interface Ripple {
+  t0: number
+  style: RippleStyle
+}
+
 export type Phase = 'ready' | 'run' | 'dead' | 'clear'
 
 export interface World {
@@ -52,6 +59,7 @@ export interface World {
   lost: number
   blooms: Bloom[]
   flashes: Flash[]
+  ripples: Ripple[]
   deaths: number
   spawnTimer: number
   result: { level: number; saved: number; heatShare: number; deaths: number } | null
@@ -83,6 +91,7 @@ export function newWorld(deaths = 0): World {
     lost: 0,
     blooms: [],
     flashes: [],
+    ripples: [],
     deaths,
     spawnTimer: 0.5,
     result: null,
@@ -213,6 +222,7 @@ export function update(w: World, dt: number): void {
   // エフェクト寿命
   w.blooms = w.blooms.filter((b) => w.t - b.t0 < 1.2)
   w.flashes = w.flashes.filter((f) => w.t - f.t0 < 0.5)
+  w.ripples = w.ripples.filter((r) => w.t - r.t0 < 0.9)
 
   checkInvariants(w)
 }
@@ -238,7 +248,10 @@ export type TapResult = 'catch' | 'pulseCatch' | 'noiseCatch' | 'whiff' | 'full'
 // タップ=採集。位置不問: リング内で最も中心に近い粒を取る
 export function tap(w: World): TapResult {
   if (w.phase !== 'run') return 'ignored'
-  if (w.t - w.lastTap < P.recharge) return 'cooldown'
+  if (w.t - w.lastTap < P.recharge) {
+    w.ripples.push({ t0: w.t, style: 'cooldown' }) // 再装填中でも必ず反応を返す
+    return 'cooldown'
+  }
   w.lastTap = w.t
 
   // 到達判定: z が 0(=プレイヤーに重なる)に近い粒を取る
@@ -254,10 +267,12 @@ export function tap(w: World): TapResult {
   }
   if (!best) {
     w.flashes.push({ t0: w.t, kind: 'whiff' })
+    w.ripples.push({ t0: w.t, style: 'whiff' })
     return 'whiff'
   }
   if (vesselFill(w) >= P.capacity) {
     w.flashes.push({ t0: w.t, kind: 'full' })
+    w.ripples.push({ t0: w.t, style: 'full' })
     return 'full'
   }
 
@@ -291,6 +306,7 @@ export function tap(w: World): TapResult {
       break
   }
   w.flashes.push({ t0: w.t, kind: result === 'catch' ? 'catch' : (result as Flash['kind']) })
+  w.ripples.push({ t0: w.t, style: best.kind }) // 成功波紋は取った粒の色
   return result
 }
 

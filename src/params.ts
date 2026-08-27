@@ -27,6 +27,8 @@ export const P = {
   resoPeriod: 12, // 共鳴の周期(秒)
   resoWindow: 1.6, // 共鳴の有効時間(秒)
   resoMult: 1.6, // 共鳴中の放出倍率
+  bgFlow: 0.55, // 床グリッドの流速(スピード感)
+  bgWarp: 2.2, // 放射星の流速倍率
   wave1At: 80, // 第1波の開始(秒)
   wave1Len: 18, // 第1波の長さ(秒)
   wave1Mult: 2.1, // 第1波の燃焼倍率
@@ -67,6 +69,8 @@ export const PARAM_DEFS: ParamDef[] = [
   { key: 'resoPeriod', label: '共鳴周期(秒)', min: 4, max: 30, step: 1 },
   { key: 'resoWindow', label: '共鳴窓(秒)', min: 0.5, max: 5, step: 0.1 },
   { key: 'resoMult', label: '共鳴倍率', min: 1, max: 3, step: 0.1 },
+  { key: 'bgFlow', label: '床の流速', min: 0.1, max: 1.5, step: 0.05 },
+  { key: 'bgWarp', label: '星の流速', min: 0.5, max: 5, step: 0.1 },
   { key: 'wave1At', label: '第1波開始', min: 20, max: 200, step: 5 },
   { key: 'wave1Mult', label: '第1波倍率', min: 1, max: 5, step: 0.1 },
   { key: 'wave2At', label: '第2波開始', min: 100, max: 400, step: 5 },

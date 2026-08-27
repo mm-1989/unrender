@@ -58,10 +58,10 @@ export function draw(
     ctx.lineTo(W * 0.5 + j * W * 0.16, H * 1.12)
     ctx.stroke()
   }
-  for (let k = 0; k < 12; k++) {
-    const d = wrap01(k / 12 - w.t * 0.22)
+  for (let k = 0; k < 16; k++) {
+    const d = wrap01(k / 16 - w.t * P.bgFlow)
     const y = groundY(d)
-    ctx.globalAlpha = 0.28 * (1 - d)
+    ctx.globalAlpha = 0.32 * (1 - d)
     ctx.beginPath()
     ctx.moveTo(0, y)
     ctx.lineTo(W, y)
@@ -69,14 +69,22 @@ export function draw(
   }
   ctx.globalAlpha = 1
 
-  // 放射スピード粒子(消失点から手前へ流れる星)
-  for (let i = 0; i < 36; i++) {
-    const p = wrap01(hash(i * 7) + w.t * (0.12 + hash(i * 3) * 0.18))
+  // 放射スピード粒子(消失点から手前へ流れる星。速度に応じて流線になる)
+  ctx.lineWidth = 1.5
+  for (let i = 0; i < 44; i++) {
+    const p = wrap01(hash(i * 7) + w.t * (0.12 + hash(i * 3) * 0.18) * P.bgWarp)
     const ang = hash(i * 11) * Math.PI * 2
-    const r = p * p * H * 0.75
-    ctx.fillStyle = `rgba(160,175,210,${0.28 * p})`
-    ctx.fillRect(vp.x + Math.cos(ang) * r * 1.3, vp.y + Math.sin(ang) * r, 1 + p * 2, 1 + p * 2)
+    const r = p * p * H * 0.8
+    const len = 2 + p * p * 26 * Math.min(2, P.bgWarp)
+    const cxr = Math.cos(ang) * 1.3
+    const syr = Math.sin(ang)
+    ctx.strokeStyle = `rgba(160,175,210,${0.34 * p})`
+    ctx.beginPath()
+    ctx.moveTo(vp.x + cxr * r, vp.y + syr * r)
+    ctx.lineTo(vp.x + cxr * (r + len), vp.y + syr * (r + len))
+    ctx.stroke()
   }
+  ctx.lineWidth = 1
 
   // 判定(到達窓)の可視化: リングが光っている間=押しどき
   const catchable = w.phase === 'run' && w.motes.some((m) => m.z >= -0.01 && m.z <= P.ringBand)
@@ -208,6 +216,38 @@ export function draw(
     ctx.stroke()
     ctx.lineWidth = 1
   }
+
+  // 波紋: 全タップへのリアクション。成功は取った粒の色で3重に走る
+  const RIPPLE_RGB: Record<string, string> = {
+    heat: '255,154,60',
+    wave: '76,215,255',
+    pulse: '255,217,76',
+    noise: '120,120,128',
+    whiff: '150,150,160',
+    cooldown: '140,140,150',
+    full: '170,170,180',
+  }
+  for (const rp of w.ripples) {
+    const age = w.t - rp.t0
+    const rgb = RIPPLE_RGB[rp.style]
+    const isCatch = rp.style === 'heat' || rp.style === 'wave' || rp.style === 'pulse'
+    const rings = isCatch ? 3 : rp.style === 'noise' ? 2 : 1
+    for (let i = 0; i < rings; i++) {
+      const a0 = age - i * 0.07
+      if (a0 < 0) continue
+      const speed = isCatch ? 340 : 130
+      const r = rOut + a0 * speed
+      const base = isCatch ? 0.62 : rp.style === 'cooldown' ? 0.18 : 0.3
+      const alpha = Math.max(0, base - a0 * (isCatch ? 0.8 : 0.55)) * (1 - i * 0.25)
+      if (alpha <= 0) continue
+      ctx.strokeStyle = `rgba(${rgb},${alpha})`
+      ctx.lineWidth = isCatch ? 2.5 - i * 0.6 : 1.5
+      ctx.beginPath()
+      ctx.arc(player.x, player.y, r, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+  }
+  ctx.lineWidth = 1
 
   // 採集フィードバック
   for (const f of w.flashes) {
